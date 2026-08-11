@@ -2,6 +2,7 @@ import type { AuditStage } from '@ai-autopsy/shared';
 import { registerPipelineStages } from './run-audit';
 import { understandingStage, stackDetectionStage } from '../scanners/stack-detector';
 import { testingStage } from '../scanners/test-runner';
+import { testGenerationStage } from '../scanners/test-generator';
 import { securityStage } from '../scanners/security-scanner';
 import { dependenciesStage } from '../scanners/dependency-scanner';
 import { architectureStage } from '../scanners/architecture-scanner';
@@ -14,6 +15,7 @@ const STAGE_NAMES: AuditStage[] = [
   'understanding',
   'stack-detection',
   'testing',
+  'test-generation',
   'security',
   'dependencies',
   'architecture',
@@ -29,6 +31,7 @@ const STAGE_HANDLERS = [
     await bugsStage(ctx);
     await testingStage(ctx);
   },
+  testGenerationStage,
   securityStage,
   dependenciesStage,
   architectureStage,

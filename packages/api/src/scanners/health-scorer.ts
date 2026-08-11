@@ -106,6 +106,7 @@ export function buildReport(ctx: PipelineContext): AuditReport {
       unused: 0,
       issues: [],
     },
+    testGeneration: ctx.testGeneration ?? undefined,
     summary: {
       totalIssues: ctx.issues.length,
       critical: countBySeverity(ctx.issues, 'critical'),

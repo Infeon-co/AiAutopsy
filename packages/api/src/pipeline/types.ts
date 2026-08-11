@@ -6,6 +6,7 @@ import type {
   HealthScores,
   ProjectStructure,
   StackInfo,
+  TestGenerationResults,
   TestResults,
 } from '@ai-autopsy/shared';
 
@@ -18,6 +19,7 @@ export interface PipelineContext {
   structure: ProjectStructure | null;
   issues: AuditIssue[];
   testResults: TestResults | null;
+  testGeneration: TestGenerationResults | null;
   dependencyResults: DependencyResults | null;
   scores: HealthScores | null;
   report: AuditReport | null;
