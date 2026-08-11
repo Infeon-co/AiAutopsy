@@ -1,3 +1,4 @@
+import './pipeline/register-stages';
 import { startServer } from './server';
 
 startServer().catch((err) => {
