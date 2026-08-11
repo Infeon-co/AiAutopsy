@@ -4,8 +4,8 @@
 
 | ID | Story | Status |
 |----|-------|--------|
-| US-1.1 | Install extension from marketplace | 🔲 |
-| US-1.2 | Connect GitHub via OAuth | 🔲 |
+| US-1.1 | Install extension from marketplace | ✅ |
+| US-1.2 | Connect GitHub via OAuth | ✅ |
 | US-1.3 | Auto-detect local project from workspace | ✅ |
 
 ## Epic 2: One-Button Full Audit
@@ -14,7 +14,7 @@
 |----|-------|--------|
 | US-2.1 | Click "Full Codebase Audit" — single button | ✅ |
 | US-2.2 | Zero configuration — system infers stack | ✅ |
-| US-2.3 | Audit history with score trends | 🔲 |
+| US-2.3 | Audit history with score trends | ✅ |
 
 ## Epic 3: Codebase Understanding
 
@@ -35,8 +35,8 @@
 | ID | Story | Status |
 |----|-------|--------|
 | US-5.1 | Run existing tests in sandbox | ✅ |
-| US-5.2 | Generate tests for uncovered code | 🔲 |
-| US-5.3 | Fix-and-retest loop | 🔲 |
+| US-5.2 | Generate tests for uncovered code | ✅ |
+| US-5.3 | Fix-and-retest loop | ✅ |
 
 ## Epic 6: Security
 
@@ -74,12 +74,12 @@
 
 | ID | Story | Status |
 |----|-------|--------|
-| US-11.1 | Generate fix for single issue | 🔲 |
-| US-11.2 | Fix all safe issues in batch | 🔲 |
-| US-11.3 | Create GitHub PR from audit | 🔲 |
+| US-11.1 | Generate fix for single issue | ✅ |
+| US-11.2 | Fix all safe issues in batch | ✅ |
+| US-11.3 | Create GitHub PR from audit | ✅ |
 
 ## Epic 12: CI / GitHub Integration
 
 | ID | Story | Status |
 |----|-------|--------|
-| US-12.1 | Audit on push via GitHub App | 🔲 |
+| US-12.1 | Audit on push via GitHub App | ✅ |

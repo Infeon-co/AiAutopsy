@@ -2,7 +2,7 @@
   "name": "ai-autopsy",
   "displayName": "AiAutopsy",
   "description": "One-click AI audit for your entire codebase",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ai-autopsy",
   "engines": {
     "vscode": "^1.85.0"
@@ -59,6 +59,22 @@
       {
         "command": "aiAutopsy.exportReport",
         "title": "AiAutopsy: Export Report as Markdown"
+      },
+      {
+        "command": "aiAutopsy.connectGitHub",
+        "title": "AiAutopsy: Connect GitHub"
+      },
+      {
+        "command": "aiAutopsy.fixIssue",
+        "title": "AiAutopsy: Generate Fix for Issue"
+      },
+      {
+        "command": "aiAutopsy.fixAllSafe",
+        "title": "AiAutopsy: Fix All Safe Issues"
+      },
+      {
+        "command": "aiAutopsy.createPr",
+        "title": "AiAutopsy: Create GitHub PR with Fixes"
       }
     ],
     "configuration": {

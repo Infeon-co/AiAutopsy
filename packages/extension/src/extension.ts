@@ -1,11 +1,18 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import type { AuditHistoryEntry, AuditReport, AuditRun, AuditTrend, GitHubUser } from '@ai-autopsy/shared';
 import { ApiClient, reportToMarkdown } from './api-client';
 import { SidebarProvider } from './sidebar-provider';
-import type { AuditReport } from '@ai-autopsy/shared';
+import { getGitHubToken, getGitHubTokenSilent, parseGitHubRemote } from './github-auth';
 
 let lastReport: AuditReport | undefined;
+let lastRunId: string | undefined;
 let sidebarProvider: SidebarProvider;
+
+function getClient(): ApiClient {
+  const apiUrl = vscode.workspace.getConfiguration('aiAutopsy').get<string>('apiUrl') ?? 'http://127.0.0.1:3847';
+  return new ApiClient(apiUrl);
+}
 
 export function activate(context: vscode.ExtensionContext): void {
   sidebarProvider = new SidebarProvider(context.extensionUri);
@@ -14,51 +21,70 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(SidebarProvider.viewType, sidebarProvider)
   );
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand('aiAutopsy.fullAudit', () => runFullAudit(context))
-  );
+  const commands: Array<[string, (...args: unknown[]) => void | Promise<void>]> = [
+    ['aiAutopsy.fullAudit', () => runFullAudit(context)],
+    ['aiAutopsy.connectGitHub', () => connectGitHub()],
+    ['aiAutopsy.viewReport', () => viewLastReport()],
+    ['aiAutopsy.openIssue', (payload: unknown) => openIssueLocation(payload as { file: string; line: number })],
+    ['aiAutopsy.exportReport', () => exportReport()],
+    ['aiAutopsy.fixIssue', (payload: unknown) => fixIssue(payload as { runId: string; issueId: string })],
+    ['aiAutopsy.fixAllSafe', () => fixAllSafe()],
+    ['aiAutopsy.createPr', () => createPullRequest()],
+  ];
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand('aiAutopsy.viewReport', () => {
-      if (lastReport) {
-        sidebarProvider.updateState({ type: 'complete', report: lastReport });
-      } else {
-        vscode.window.showInformationMessage('No audit report yet. Run a Full Codebase Audit first.');
-      }
-    })
-  );
+  for (const [id, handler] of commands) {
+    context.subscriptions.push(vscode.commands.registerCommand(id, handler));
+  }
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand('aiAutopsy.openIssue', (payload: { file: string; line: number }) => {
-      openIssueLocation(payload.file, payload.line);
-    })
-  );
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand('aiAutopsy.exportReport', async () => {
-      if (!lastReport) {
-        vscode.window.showWarningMessage('No report to export.');
-        return;
-      }
-      const md = reportToMarkdown(lastReport);
-      const doc = await vscode.workspace.openTextDocument({
-        content: md,
-        language: 'markdown',
-      });
-      await vscode.window.showTextDocument(doc);
-    })
-  );
-
-  checkApiAndUpdateIdle();
+  refreshIdleState();
 }
 
-async function checkApiAndUpdateIdle(): Promise<void> {
-  const config = vscode.workspace.getConfiguration('aiAutopsy');
-  const apiUrl = config.get<string>('apiUrl') ?? 'http://127.0.0.1:3847';
-  const client = new ApiClient(apiUrl);
+async function refreshIdleState(): Promise<void> {
+  const client = getClient();
   const connected = await client.healthCheck();
   const repoName = getWorkspaceName();
-  sidebarProvider.updateState({ type: 'idle', repoName, apiConnected: connected });
+  let githubUser: GitHubUser | undefined;
+  let history: AuditHistoryEntry[] = [];
+  let trend: AuditTrend | undefined;
+
+  const token = await getGitHubTokenSilent();
+  if (token && connected) {
+    try {
+      githubUser = await client.getGitHubUser(token);
+    } catch { /* not connected */ }
+  }
+
+  if (connected && repoName) {
+    try {
+      history = await client.getHistory(repoName);
+      if (history.length >= 2) {
+        trend = await client.getTrend(repoName);
+      }
+    } catch { /* no history yet */ }
+  }
+
+  sidebarProvider.updateState({
+    type: 'idle',
+    repoName,
+    apiConnected: connected,
+    githubUser,
+    history,
+    trend,
+  });
+}
+
+async function connectGitHub(): Promise<void> {
+  const token = await getGitHubToken();
+  if (!token) return;
+
+  const client = getClient();
+  try {
+    const user = await client.getGitHubUser(token);
+    vscode.window.showInformationMessage(`Connected to GitHub as @${user.login}`);
+    refreshIdleState();
+  } catch {
+    vscode.window.showErrorMessage('Failed to connect to GitHub.');
+  }
 }
 
 async function runFullAudit(context: vscode.ExtensionContext): Promise<void> {
@@ -68,15 +94,8 @@ async function runFullAudit(context: vscode.ExtensionContext): Promise<void> {
     return;
   }
 
-  const config = vscode.workspace.getConfiguration('aiAutopsy');
-  const apiUrl = config.get<string>('apiUrl') ?? 'http://127.0.0.1:3847';
-  const client = new ApiClient(apiUrl);
-
-  const connected = await client.healthCheck();
-  if (!connected) {
-    vscode.window.showErrorMessage(
-      'AiAutopsy API is offline. Run: npm run dev:api'
-    );
+  const client = getClient();
+  if (!(await client.healthCheck())) {
     sidebarProvider.updateState({
       type: 'error',
       message: 'API server offline. Start it with npm run dev:api',
@@ -89,22 +108,33 @@ async function runFullAudit(context: vscode.ExtensionContext): Promise<void> {
   const repoName = workspaceFolder.name;
 
   try {
-    vscode.window.withProgress(
+    await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: 'AiAutopsy: Running audit...', cancellable: false },
       async () => {
         const { runId } = await client.startAudit(repoPath, repoName);
+        lastRunId = runId;
 
         const report = await client.pollUntilComplete(runId, (run) => {
           sidebarProvider.updateState({ type: 'running', run, repoName });
         });
 
         lastReport = report;
-        sidebarProvider.updateState({ type: 'complete', report });
         context.workspaceState.update('lastReport', report);
+        context.workspaceState.update('lastRunId', runId);
 
-        const { summary, scores } = report;
+        const token = await getGitHubTokenSilent();
+        const history = await client.getHistory(repoName).catch(() => []);
+
+        sidebarProvider.updateState({
+          type: 'complete',
+          report,
+          runId,
+          githubConnected: !!token,
+          history,
+        });
+
         vscode.window.showInformationMessage(
-          `AiAutopsy complete: ${scores.overall}/100 — ${summary.totalIssues} issues (${summary.critical} critical)`
+          `AiAutopsy: ${report.scores.overall}/100 — ${report.summary.totalIssues} issues (${report.summary.fixable} fixable)`
         );
       }
     );
@@ -115,13 +145,115 @@ async function runFullAudit(context: vscode.ExtensionContext): Promise<void> {
   }
 }
 
-function openIssueLocation(file: string, line: number): void {
+async function fixIssue(payload: { runId: string; issueId: string }): Promise<void> {
+  const client = getClient();
+  try {
+    const patch = await client.previewFix(payload.runId, payload.issueId);
+    const choice = await vscode.window.showInformationMessage(
+      `Fix: ${patch.original.trim()} → ${patch.fixed.trim()}`,
+      'Apply Fix',
+      'Cancel'
+    );
+    if (choice === 'Apply Fix') {
+      await client.applyFix(payload.runId, payload.issueId);
+      vscode.window.showInformationMessage('Fix applied. Re-run audit to verify.');
+    }
+  } catch (err) {
+    vscode.window.showErrorMessage(err instanceof Error ? err.message : 'Fix failed');
+  }
+}
+
+async function fixAllSafe(): Promise<void> {
+  if (!lastRunId) {
+    vscode.window.showWarningMessage('Run an audit first.');
+    return;
+  }
+
+  const client = getClient();
+  const choice = await vscode.window.showWarningMessage(
+    'Apply all safe fixes? This creates a git branch and commits changes.',
+    'Fix All Safe',
+    'Cancel'
+  );
+  if (choice !== 'Fix All Safe') return;
+
+  try {
+    const result = await client.fixAllSafe(lastRunId);
+    const msg = result.testsPassed
+      ? `Applied ${result.applied.length} fixes. Tests passed.${result.branch ? ` Branch: ${result.branch}` : ''}`
+      : `Applied ${result.applied.length} fixes. Some tests failed — review changes.`;
+    vscode.window.showInformationMessage(msg);
+  } catch (err) {
+    vscode.window.showErrorMessage(err instanceof Error ? err.message : 'Batch fix failed');
+  }
+}
+
+async function createPullRequest(): Promise<void> {
+  if (!lastRunId) {
+    vscode.window.showWarningMessage('Run an audit first.');
+    return;
+  }
+
+  const token = await getGitHubToken();
+  if (!token) return;
+
+  const remote = parseGitHubRemote();
+  if (!remote) {
+    vscode.window.showErrorMessage('No GitHub remote found. Add origin pointing to GitHub.');
+    return;
+  }
+
+  const client = getClient();
+  try {
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'Creating PR...' },
+      async () => {
+        const result = await client.createPullRequest(
+          token,
+          remote.owner,
+          remote.repo,
+          lastRunId!
+        );
+        vscode.window.showInformationMessage(`PR created: ${result.fixesApplied} fixes applied`);
+        vscode.env.openExternal(vscode.Uri.parse(result.prUrl));
+      }
+    );
+  } catch (err) {
+    vscode.window.showErrorMessage(err instanceof Error ? err.message : 'PR creation failed');
+  }
+}
+
+function viewLastReport(): void {
+  if (lastReport && lastRunId) {
+    sidebarProvider.updateState({
+      type: 'complete',
+      report: lastReport,
+      runId: lastRunId,
+      githubConnected: false,
+    });
+  } else {
+    vscode.window.showInformationMessage('No audit report yet.');
+  }
+}
+
+async function exportReport(): Promise<void> {
+  if (!lastReport) {
+    vscode.window.showWarningMessage('No report to export.');
+    return;
+  }
+  const doc = await vscode.workspace.openTextDocument({
+    content: reportToMarkdown(lastReport),
+    language: 'markdown',
+  });
+  await vscode.window.showTextDocument(doc);
+}
+
+function openIssueLocation(payload: { file: string; line: number }): void {
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
   if (!workspaceFolder) return;
-
-  const uri = vscode.Uri.file(path.join(workspaceFolder.uri.fsPath, file));
+  const uri = vscode.Uri.file(path.join(workspaceFolder.uri.fsPath, payload.file));
   vscode.window.showTextDocument(uri, {
-    selection: new vscode.Range(line - 1, 0, line - 1, 0),
+    selection: new vscode.Range(payload.line - 1, 0, payload.line - 1, 0),
   });
 }
 

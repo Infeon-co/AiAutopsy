@@ -55,8 +55,22 @@ npm run dev:extension
 
 1. Open a project folder in VS Code/Cursor
 2. Open the **AiAutopsy** sidebar (shield icon)
-3. Click **🚀 Full Codebase Audit**
-4. Review your **Codebase Health** report
+3. Click **🔗 Connect GitHub** (optional, for PR workflow)
+4. Click **🚀 Full Codebase Audit**
+5. Review your **Codebase Health** report
+6. Click **🔧 Fix All Safe Issues** or **📤 Create GitHub PR**
+
+### Full Workflow
+
+```
+Install Extension → Connect GitHub → Full Audit → Review Report
+       ↓                                      ↓
+  Auto-detect stack                    Fix safe issues
+       ↓                                      ↓
+  Run 8 audit modules                  Re-run tests
+       ↓                                      ↓
+  Health score + history               Create PR on GitHub
+```
 
 ## Project Structure
 
@@ -88,27 +102,34 @@ AiAutopsy/
 
 See [docs/USER_STORIES.md](./docs/USER_STORIES.md) for the full product backlog.
 
-### MVP (v0.1)
+### v0.2 (Complete)
 
-- [x] Monorepo scaffold
-- [x] Shared types
-- [x] Stack auto-detection
-- [x] Audit API with pipeline
-- [x] VS Code extension with sidebar
-- [x] Health score report
-- [ ] GitHub OAuth integration
-- [ ] Test generation
-- [ ] Auto-fix workflow
-- [ ] GitHub PR checks
+- [x] GitHub OAuth via VS Code authentication
+- [x] Audit history with score trends
+- [x] Automatic test generation
+- [x] Fix single issue / Fix all safe issues
+- [x] GitHub PR creation with audit summary
+- [x] GitHub Actions CI workflow
+- [x] Issue filtering by severity and category
+- [x] Push webhook endpoint
 
 ## API Endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET` | `/health` | API health check |
 | `POST` | `/audit/start` | Start a new audit run |
 | `GET` | `/audit/:id/status` | Poll audit progress |
 | `GET` | `/audit/:id/report` | Get final health report |
-| `GET` | `/health` | API health check |
+| `GET` | `/audit/history` | Audit history (optional `?repo=name`) |
+| `GET` | `/audit/history/trends` | Score trends (`?repo=name`) |
+| `POST` | `/audit/:id/fix/:issueId/preview` | Preview fix for issue |
+| `POST` | `/audit/:id/fix/:issueId` | Apply fix for issue |
+| `POST` | `/audit/:id/fix-all-safe` | Batch fix safe issues + retest |
+| `POST` | `/github/user` | Validate token, get user |
+| `POST` | `/github/repos` | List user repositories |
+| `POST` | `/github/create-pr` | Create PR with fixes |
+| `POST` | `/webhook/github` | Push webhook → auto audit |
 
 ## Development
 
