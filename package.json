@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build -w @ai-autopsy/shared && npm run build -w @ai-autopsy/api && npm run build -w ai-autopsy",
     "dev": "npm run dev --workspaces --if-present",
     "dev:api": "npm run dev -w @ai-autopsy/api",
     "dev:extension": "npm run dev -w ai-autopsy",

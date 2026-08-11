@@ -73,7 +73,7 @@
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --packages=bundle",
     "dev": "npm run build -- --watch",
     "package": "npm run build && vsce package --no-dependencies",
     "clean": "rimraf dist"
