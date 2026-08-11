@@ -138,7 +138,5 @@ export async function testGenerationStage(ctx: import('../pipeline/types').Pipel
     });
   }
 
-  if (ctx.report) {
-    ctx.report.testGeneration = results;
-  }
+  ctx.testGeneration = results;
 }

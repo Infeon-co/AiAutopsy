@@ -1,0 +1,68 @@
+name: AiAutopsy Audit
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  audit:
+    name: AI Codebase Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install AiAutopsy
+        run: |
+          git clone https://github.com/your-org/ai-autopsy.git /tmp/ai-autopsy
+          cd /tmp/ai-autopsy && npm install && npm run build
+
+      - name: Start API Server
+        run: |
+          cd /tmp/ai-autopsy
+          npm run dev:api &
+          sleep 5
+
+      - name: Run Full Audit
+        id: audit
+        run: |
+          RESPONSE=$(curl -s -X POST http://127.0.0.1:3847/audit/start \
+            -H "Content-Type: application/json" \
+            -d "{\"repoPath\": \"$GITHUB_WORKSPACE\", \"repoName\": \"${{ github.repository }}\"}")
+          RUN_ID=$(echo $RESPONSE | jq -r '.runId')
+          echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
+
+          for i in $(seq 1 60); do
+            STATUS=$(curl -s http://127.0.0.1:3847/audit/$RUN_ID/status)
+            STATE=$(echo $STATUS | jq -r '.run.status')
+            if [ "$STATE" = "complete" ] || [ "$STATE" = "failed" ]; then break; fi
+            sleep 2
+          done
+
+      - name: Get Report
+        id: report
+        run: |
+          REPORT=$(curl -s http://127.0.0.1:3847/audit/${{ steps.audit.outputs.run_id }}/report)
+          SCORE=$(echo $REPORT | jq -r '.report.scores.overall')
+          CRITICAL=$(echo $REPORT | jq -r '.report.summary.critical')
+          echo "score=$SCORE" >> $GITHUB_OUTPUT
+          echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
+          echo "## AiAutopsy Report" >> $GITHUB_STEP_SUMMARY
+          echo "Score: **$SCORE/100** | Critical: **$CRITICAL**" >> $GITHUB_STEP_SUMMARY
+
+      - name: Audit Check
+        run: |
+          if [ "${{ steps.report.outputs.critical }}" -gt "0" ]; then
+            echo "Critical issues found!"
+            exit 1
+          fi
+          echo "Audit passed with score ${{ steps.report.outputs.score }}/100"

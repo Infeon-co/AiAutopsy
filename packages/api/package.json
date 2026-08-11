@@ -12,6 +12,7 @@
   "dependencies": {
     "@ai-autopsy/shared": "*",
     "@fastify/cors": "^10.0.2",
+    "@octokit/rest": "^21.1.0",
     "fastify": "^5.2.1",
     "uuid": "^11.0.5"
   },
