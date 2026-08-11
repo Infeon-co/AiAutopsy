@@ -21,29 +21,37 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Install AiAutopsy
-        run: |
-          git clone https://github.com/your-org/ai-autopsy.git /tmp/ai-autopsy
-          cd /tmp/ai-autopsy && npm install && npm run build
+      # Uses the checked-out repo — no extra clone needed when CI runs on AiAutopsy itself
+      - name: Install & Build
+        run: npm ci && npm run build
 
       - name: Start API Server
         run: |
-          cd /tmp/ai-autopsy
           npm run dev:api &
-          sleep 5
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3847/health > /dev/null; then
+              echo "API ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API failed to start"
+          exit 1
 
       - name: Run Full Audit
         id: audit
         run: |
-          RESPONSE=$(curl -s -X POST http://127.0.0.1:3847/audit/start \
+          RESPONSE=$(curl -sf -X POST http://127.0.0.1:3847/audit/start \
             -H "Content-Type: application/json" \
             -d "{\"repoPath\": \"$GITHUB_WORKSPACE\", \"repoName\": \"${{ github.repository }}\"}")
-          RUN_ID=$(echo $RESPONSE | jq -r '.runId')
+          RUN_ID=$(echo "$RESPONSE" | jq -r '.runId')
           echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
 
           for i in $(seq 1 60); do
-            STATUS=$(curl -s http://127.0.0.1:3847/audit/$RUN_ID/status)
-            STATE=$(echo $STATUS | jq -r '.run.status')
+            STATUS=$(curl -sf http://127.0.0.1:3847/audit/$RUN_ID/status)
+            STATE=$(echo "$STATUS" | jq -r '.run.status')
+            PERCENT=$(echo "$STATUS" | jq -r '.run.progress.percent')
+            echo "Progress: ${PERCENT}% — $STATE"
             if [ "$STATE" = "complete" ] || [ "$STATE" = "failed" ]; then break; fi
             sleep 2
           done
@@ -51,13 +59,20 @@ jobs:
       - name: Get Report
         id: report
         run: |
-          REPORT=$(curl -s http://127.0.0.1:3847/audit/${{ steps.audit.outputs.run_id }}/report)
-          SCORE=$(echo $REPORT | jq -r '.report.scores.overall')
-          CRITICAL=$(echo $REPORT | jq -r '.report.summary.critical')
+          REPORT=$(curl -sf http://127.0.0.1:3847/audit/${{ steps.audit.outputs.run_id }}/report)
+          SCORE=$(echo "$REPORT" | jq -r '.report.scores.overall')
+          CRITICAL=$(echo "$REPORT" | jq -r '.report.summary.critical')
+          HIGH=$(echo "$REPORT" | jq -r '.report.summary.high')
+          ISSUES=$(echo "$REPORT" | jq -r '.report.summary.totalIssues')
           echo "score=$SCORE" >> $GITHUB_OUTPUT
           echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
-          echo "## AiAutopsy Report" >> $GITHUB_STEP_SUMMARY
-          echo "Score: **$SCORE/100** | Critical: **$CRITICAL**" >> $GITHUB_STEP_SUMMARY
+          echo "## 🛡️ AiAutopsy Report" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Score | **$SCORE/100** |" >> $GITHUB_STEP_SUMMARY
+          echo "| Issues | $ISSUES |" >> $GITHUB_STEP_SUMMARY
+          echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
+          echo "| High | $HIGH |" >> $GITHUB_STEP_SUMMARY
 
       - name: Audit Check
         run: |

@@ -1,0 +1,64 @@
+# Use this workflow in OTHER repositories to audit them with AiAutopsy.
+# Copy to: .github/workflows/ai-autopsy-audit.yml in your project.
+
+name: AiAutopsy Audit
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+env:
+  AI_AUTOPSY_REPO: https://github.com/Infeon-co/AiAutopsy.git
+
+jobs:
+  audit:
+    name: AI Codebase Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout your project
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install AiAutopsy
+        run: |
+          git clone --depth 1 "$AI_AUTOPSY_REPO" /tmp/ai-autopsy
+          cd /tmp/ai-autopsy && npm ci && npm run build
+
+      - name: Start API Server
+        run: |
+          cd /tmp/ai-autopsy
+          npm run dev:api &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:3847/health > /dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+
+      - name: Run Full Audit
+        id: audit
+        run: |
+          RESPONSE=$(curl -sf -X POST http://127.0.0.1:3847/audit/start \
+            -H "Content-Type: application/json" \
+            -d "{\"repoPath\": \"$GITHUB_WORKSPACE\", \"repoName\": \"${{ github.repository }}\"}")
+          RUN_ID=$(echo "$RESPONSE" | jq -r '.runId')
+          echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
+          for i in $(seq 1 60); do
+            STATE=$(curl -sf http://127.0.0.1:3847/audit/$RUN_ID/status | jq -r '.run.status')
+            [ "$STATE" = "complete" ] || [ "$STATE" = "failed" ] && break
+            sleep 2
+          done
+
+      - name: Report & Check
+        run: |
+          REPORT=$(curl -sf http://127.0.0.1:3847/audit/${{ steps.audit.outputs.run_id }}/report)
+          SCORE=$(echo "$REPORT" | jq -r '.report.scores.overall')
+          CRITICAL=$(echo "$REPORT" | jq -r '.report.summary.critical')
+          echo "## AiAutopsy: $SCORE/100 (critical: $CRITICAL)" >> $GITHUB_STEP_SUMMARY
+          [ "$CRITICAL" -eq 0 ] || exit 1

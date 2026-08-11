@@ -35,8 +35,8 @@ Repository → Understand → Plan → Inspect → Test → Analyze → Report
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/ai-autopsy.git
-cd ai-autopsy
+git clone https://github.com/Infeon-co/AiAutopsy.git
+cd AiAutopsy
 
 # Install dependencies
 npm install
@@ -44,10 +44,14 @@ npm install
 # Build all packages
 npm run build
 
-# Start the audit API server
+# Terminal 1 — Start the audit API server
 npm run dev:api
 
-# In another terminal — launch the extension dev host
+# Terminal 2 — Quick CLI test (API must be running)
+npm run test:audit
+
+# Terminal 2 (alternative) — Launch the VS Code extension dev host
+# Press F5 in VS Code/Cursor, or:
 npm run dev:extension
 ```
 
