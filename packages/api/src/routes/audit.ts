@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { StartAuditRequest } from '@ai-autopsy/shared';
 import { auditStore } from '../store/audit-store';
+import { getHistory, getTrend } from '../store/history-store';
 import { runAudit } from '../pipeline/run-audit';
 import path from 'path';
 
@@ -51,7 +52,14 @@ export async function auditRoutes(app: FastifyInstance): Promise<void> {
     return { report };
   });
 
-  app.get('/audit/history', async () => ({
-    runs: auditStore.listRuns(),
-  }));
+  app.get('/audit/history', async (request) => {
+    const repoName = (request.query as { repo?: string }).repo;
+    return { history: getHistory(repoName) };
+  });
+
+  app.get('/audit/history/trends', async (request, reply) => {
+    const repoName = (request.query as { repo?: string }).repo;
+    if (!repoName) return reply.status(400).send({ error: 'repo query param required' });
+    return { trend: getTrend(repoName) };
+  });
 }

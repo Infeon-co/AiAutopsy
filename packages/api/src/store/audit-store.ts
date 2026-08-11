@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { AuditReport, AuditRun } from '@ai-autopsy/shared';
+import { saveToHistory, loadReport } from './history-store';
 
 class AuditStore {
   private runs = new Map<string, AuditRun>();
@@ -35,6 +36,7 @@ class AuditStore {
 
   saveReport(report: AuditReport): void {
     this.reports.set(report.runId, report);
+    saveToHistory(report);
     this.updateRun(report.runId, {
       status: 'complete',
       completedAt: report.completedAt,
@@ -43,7 +45,7 @@ class AuditStore {
   }
 
   getReport(id: string): AuditReport | undefined {
-    return this.reports.get(id);
+    return this.reports.get(id) ?? loadReport(id) ?? undefined;
   }
 
   listRuns(): AuditRun[] {
