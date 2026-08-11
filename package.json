@@ -1,0 +1,21 @@
+{
+  "name": "ai-autopsy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One-click AI audit for your entire codebase",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @ai-autopsy/api",
+    "dev:extension": "npm run dev -w ai-autopsy",
+    "package:extension": "npm run package -w ai-autopsy",
+    "clean": "npm run clean --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}
