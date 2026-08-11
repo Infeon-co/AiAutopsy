@@ -1,0 +1,92 @@
+{
+  "name": "ai-autopsy",
+  "displayName": "AiAutopsy",
+  "description": "One-click AI audit for your entire codebase",
+  "version": "0.1.0",
+  "publisher": "ai-autopsy",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Testing",
+    "Other"
+  ],
+  "keywords": [
+    "audit",
+    "security",
+    "code quality",
+    "testing",
+    "ai"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ai-autopsy",
+          "title": "AiAutopsy",
+          "icon": "media/shield.svg"
+        }
+      ]
+    },
+    "views": {
+      "ai-autopsy": [
+        {
+          "type": "webview",
+          "id": "aiAutopsy.sidebar",
+          "name": "Codebase Audit"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "aiAutopsy.fullAudit",
+        "title": "AiAutopsy: Full Codebase Audit",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "aiAutopsy.viewReport",
+        "title": "AiAutopsy: View Last Report"
+      },
+      {
+        "command": "aiAutopsy.openIssue",
+        "title": "AiAutopsy: Open Issue at Location"
+      },
+      {
+        "command": "aiAutopsy.exportReport",
+        "title": "AiAutopsy: Export Report as Markdown"
+      }
+    ],
+    "configuration": {
+      "title": "AiAutopsy",
+      "properties": {
+        "aiAutopsy.apiUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:3847",
+          "description": "AiAutopsy API server URL"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
+    "dev": "npm run build -- --watch",
+    "package": "npm run build && vsce package --no-dependencies",
+    "clean": "rimraf dist"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.2",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "@ai-autopsy/shared": "*"
+  },
+  "license": "MIT"
+}
