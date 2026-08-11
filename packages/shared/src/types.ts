@@ -18,6 +18,7 @@ export type AuditStage =
   | 'understanding'
   | 'stack-detection'
   | 'testing'
+  | 'test-generation'
   | 'security'
   | 'dependencies'
   | 'architecture'
@@ -113,6 +114,20 @@ export interface AuditRun {
   error?: string;
 }
 
+export interface GeneratedTest {
+  file: string;
+  targetFunction: string;
+  targetFile: string;
+  content: string;
+  applied: boolean;
+}
+
+export interface TestGenerationResults {
+  generated: GeneratedTest[];
+  totalGenerated: number;
+  applied: number;
+}
+
 export interface AuditReport {
   runId: string;
   repoName: string;
@@ -124,6 +139,7 @@ export interface AuditReport {
   issues: AuditIssue[];
   testResults: TestResults;
   dependencyResults: DependencyResults;
+  testGeneration?: TestGenerationResults;
   summary: {
     totalIssues: number;
     critical: number;
@@ -132,6 +148,78 @@ export interface AuditReport {
     low: number;
     fixable: number;
   };
+}
+
+export interface FixPatch {
+  issueId: string;
+  file: string;
+  original: string;
+  fixed: string;
+  line: number;
+}
+
+export interface FixResult {
+  success: boolean;
+  issueId: string;
+  patch?: FixPatch;
+  error?: string;
+}
+
+export interface BatchFixResult {
+  applied: FixResult[];
+  skipped: string[];
+  branch?: string;
+  testsPassed?: boolean;
+  testOutput?: string;
+}
+
+export interface AuditHistoryEntry {
+  runId: string;
+  repoName: string;
+  completedAt: string;
+  scores: HealthScores;
+  summary: AuditReport['summary'];
+}
+
+export interface AuditTrend {
+  repoName: string;
+  entries: AuditHistoryEntry[];
+  scoreDelta: number;
+  issueDelta: number;
+}
+
+export interface GitHubRepo {
+  id: number;
+  name: string;
+  fullName: string;
+  private: boolean;
+  defaultBranch: string;
+  url: string;
+}
+
+export interface GitHubUser {
+  login: string;
+  avatarUrl: string;
+}
+
+export interface CreatePrRequest {
+  runId: string;
+  token: string;
+  owner: string;
+  repo: string;
+  baseBranch?: string;
+}
+
+export interface CreatePrResponse {
+  prUrl: string;
+  branch: string;
+  fixesApplied: number;
+}
+
+export interface GitHubWebhookPayload {
+  ref: string;
+  repository: { full_name: string; clone_url: string; default_branch: string };
+  commits: Array<{ id: string; message: string }>;
 }
 
 export interface StartAuditRequest {
@@ -158,6 +246,7 @@ export const AUDIT_STAGES: AuditStage[] = [
   'understanding',
   'stack-detection',
   'testing',
+  'test-generation',
   'security',
   'dependencies',
   'architecture',
@@ -173,6 +262,7 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   understanding: 'Understanding codebase',
   'stack-detection': 'Detecting stack',
   testing: 'Running tests',
+  'test-generation': 'Generating tests',
   security: 'Security scan',
   dependencies: 'Analyzing dependencies',
   architecture: 'Checking architecture',
@@ -182,6 +272,9 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   complete: 'Complete',
   failed: 'Failed',
 };
+
+/** Rule IDs that are safe for automatic batch fixing */
+export const SAFE_FIX_RULES = ['BUG003', 'BUG005', 'PERF003', 'SEC-ENV'] as const;
 
 export const CATEGORY_ICONS: Record<IssueCategory, string> = {
   bugs: '🐛',
