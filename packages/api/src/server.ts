@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import { auditRoutes } from './routes/audit';
 import { fixRoutes } from './routes/fix';
 import { githubRoutes } from './routes/github';
+import { securityRoutes } from './routes/security';
 
 const PORT = Number(process.env.PORT ?? 3847);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -18,6 +19,7 @@ export async function buildServer() {
   await app.register(auditRoutes);
   await app.register(fixRoutes);
   await app.register(githubRoutes);
+  await app.register(securityRoutes);
 
   return app;
 }

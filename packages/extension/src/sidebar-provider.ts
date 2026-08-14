@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { AuditHistoryEntry, AuditReport, AuditRun, AuditTrend, GitHubUser } from '@ai-autopsy/shared';
+import type { AuditHistoryEntry, AuditReport, AuditRun, AuditTrend, GitHubUser, SecurityAuditReport } from '@ai-autopsy/shared';
 import { CATEGORY_ICONS, SEVERITY_COLORS } from '@ai-autopsy/shared';
 
 export type SidebarState =
@@ -19,7 +19,8 @@ export type SidebarState =
       githubConnected: boolean;
       history?: AuditHistoryEntry[];
     }
-  | { type: 'error'; message: string; repoName: string };
+  | { type: 'error'; message: string; repoName: string }
+  | { type: 'security'; report: SecurityAuditReport; repoName: string };
 
 export class SidebarProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'aiAutopsy.sidebar';
@@ -39,6 +40,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     webviewView.webview.onDidReceiveMessage((msg: { type: string; payload?: unknown }) => {
       const handlers: Record<string, () => void> = {
+        securityAudit: () => vscode.commands.executeCommand('aiAutopsy.securityAudit'),
         fullAudit: () => vscode.commands.executeCommand('aiAutopsy.fullAudit'),
         connectGitHub: () => vscode.commands.executeCommand('aiAutopsy.connectGitHub'),
         exportReport: () => vscode.commands.executeCommand('aiAutopsy.exportReport'),
@@ -93,7 +95,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     function render() {
       const el = document.getElementById('content');
       if (!state) return;
-      const renderers = { idle: renderIdle, running: renderRunning, complete: renderComplete, error: renderError };
+      const renderers = { idle: renderIdle, running: renderRunning, complete: renderComplete, error: renderError, security: renderSecurity };
       el.innerHTML = renderers[state.type](state);
       bindEvents();
     }
@@ -129,7 +131,37 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         + renderGitHub(s)
         + renderHistory(s.history, s.trend)
         + '<button class="btn-primary" id="auditBtn"' + (!s.apiConnected ? ' disabled' : '') + '>🚀 Full Codebase Audit</button>'
+        + '<button class="btn-security" id="securityBtn"' + (!s.apiConnected ? ' disabled' : '') + '>🔐 Security Audit</button>'
         + (!s.apiConnected ? '<p class="hint">Start the API: <code>npm run dev:api</code></p>' : '');
+    }
+
+    function renderSecurity(s) {
+      const r = s.report;
+      const statusColor = r.passed ? '#22c55e' : '#ef4444';
+      const checks = r.checks.map(c => {
+        const icon = c.status === 'pass' ? '✅' : c.status === 'fail' ? '❌' : '⚠️';
+        return '<div class="check-row">' + icon + ' <span>' + c.name + '</span></div>';
+      }).join('');
+      const colors = ${JSON.stringify(SEVERITY_COLORS)};
+      const issues = r.issues.slice(0, 20).map(issue =>
+        '<div class="issue"><div class="issue-header"><span class="sev" style="color:' + colors[issue.severity] + '">' + issue.severity.toUpperCase() + '</span></div>'
+        + '<div class="issue-title">' + issue.title + '</div>'
+        + '<div class="issue-loc">' + issue.location.file + ':' + issue.location.line + '</div>'
+        + (issue.suggestion ? '<div class="issue-fix">💡 ' + issue.suggestion + '</div>' : '')
+        + '<button class="btn-sm view-code" data-file="' + issue.location.file + '" data-line="' + issue.location.line + '">View Code</button></div>'
+      ).join('');
+      return '<div class="health-card"><div class="health-score" style="color:' + statusColor + '">' + r.score + '<span>/100</span></div>'
+        + '<div class="health-label">SECURITY ' + (r.passed ? 'PASS ✅' : 'FAIL ❌') + '</div></div>'
+        + '<div class="summary-grid">'
+        + '<div class="stat"><span>🔴</span><strong>' + r.summary.critical + '</strong><small>Critical</small></div>'
+        + '<div class="stat"><span>🟠</span><strong>' + r.summary.high + '</strong><small>High</small></div>'
+        + '<div class="stat"><span>🔑</span><strong>' + r.summary.secrets + '</strong><small>Secrets</small></div>'
+        + '<div class="stat"><span>📦</span><strong>' + r.summary.dependencyVulns + '</strong><small>CVEs</small></div></div>'
+        + '<h3>Config Checks</h3><div class="checks">' + checks + '</div>'
+        + '<div class="actions"><button class="btn-security" id="securityBtn">🔄 Re-run Security</button>'
+        + '<button class="btn-primary" id="auditBtn">🚀 Full Audit</button></div>'
+        + '<h3>Security Issues (' + r.issues.length + ')</h3>'
+        + '<div class="issues-list">' + (issues || '<p class="hint">No issues found! 🎉</p>') + '</div>';
     }
 
     function renderRunning(s) {
@@ -201,6 +233,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     function bindEvents() {
       document.getElementById('auditBtn')?.addEventListener('click', () => vscode.postMessage({ type: 'fullAudit' }));
+      document.getElementById('securityBtn')?.addEventListener('click', () => vscode.postMessage({ type: 'securityAudit' }));
       document.getElementById('githubBtn')?.addEventListener('click', () => vscode.postMessage({ type: 'connectGitHub' }));
       document.getElementById('exportBtn')?.addEventListener('click', () => vscode.postMessage({ type: 'exportReport' }));
       document.getElementById('fixAllBtn')?.addEventListener('click', () => vscode.postMessage({ type: 'fixAllSafe' }));
@@ -242,6 +275,9 @@ function getStyles(): string {
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-secondary { width: 100%; padding: 8px; border: 1px solid var(--vscode-button-border, #555); border-radius: 6px; background: transparent; color: var(--vscode-foreground); font-size: 12px; cursor: pointer; margin-bottom: 6px; }
     .btn-fix { width: 100%; padding: 8px; border: none; border-radius: 6px; background: #166534; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; margin-bottom: 6px; }
+    .btn-security { width: 100%; padding: 8px; border: none; border-radius: 6px; background: #7c2d12; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; margin-bottom: 6px; }
+    .checks { margin-bottom: 12px; }
+    .check-row { font-size: 11px; padding: 4px 0; }
     .btn-sm { padding: 3px 8px; font-size: 10px; border: none; border-radius: 4px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); cursor: pointer; margin-right: 4px; }
     .issue-actions { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
     .hint { font-size: 11px; opacity: 0.7; margin-top: 8px; }

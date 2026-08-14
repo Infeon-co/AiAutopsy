@@ -8,6 +8,7 @@ import type {
   FixPatch,
   GitHubRepo,
   GitHubUser,
+  SecurityAuditReport,
   StartAuditResponse,
 } from '@ai-autopsy/shared';
 
@@ -81,6 +82,15 @@ export class ApiClient {
       { method: 'POST' }
     );
     return data.result;
+  }
+
+  async startSecurityAudit(repoPath: string, repoName?: string): Promise<SecurityAuditReport> {
+    const data = await this.request<{ report: SecurityAuditReport }>('/audit/security', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ repoPath, repoName }),
+    });
+    return data.report;
   }
 
   async getGitHubUser(token: string): Promise<GitHubUser> {

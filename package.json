@@ -13,6 +13,7 @@
     "dev:extension": "npm run dev -w ai-autopsy",
     "package:extension": "npm run package -w ai-autopsy",
     "test:audit": "node scripts/test-audit.js",
+    "test:security": "node scripts/test-security.js",
     "clean": "npm run clean --workspaces --if-present"
   },
   "engines": {

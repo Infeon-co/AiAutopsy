@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import type { AuditHistoryEntry, AuditReport, AuditRun, AuditTrend, GitHubUser } from '@ai-autopsy/shared';
+import type { AuditHistoryEntry, AuditReport, AuditRun, AuditTrend, GitHubUser, SecurityAuditReport } from '@ai-autopsy/shared';
 import { ApiClient, reportToMarkdown } from './api-client';
 import { SidebarProvider } from './sidebar-provider';
 import { getGitHubToken, getGitHubTokenSilent, parseGitHubRemote } from './github-auth';
@@ -23,6 +23,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const commands: Array<[string, (...args: unknown[]) => void | Promise<void>]> = [
     ['aiAutopsy.fullAudit', () => runFullAudit(context)],
+    ['aiAutopsy.securityAudit', () => runSecurityAudit()],
     ['aiAutopsy.connectGitHub', () => connectGitHub()],
     ['aiAutopsy.viewReport', () => viewLastReport()],
     ['aiAutopsy.openIssue', (payload: unknown) => openIssueLocation(payload as { file: string; line: number })],
@@ -84,6 +85,39 @@ async function connectGitHub(): Promise<void> {
     refreshIdleState();
   } catch {
     vscode.window.showErrorMessage('Failed to connect to GitHub.');
+  }
+}
+
+async function runSecurityAudit(): Promise<void> {
+  const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+  if (!workspaceFolder) {
+    vscode.window.showErrorMessage('Open a workspace folder first.');
+    return;
+  }
+
+  const client = getClient();
+  if (!(await client.healthCheck())) {
+    vscode.window.showErrorMessage('API server offline. Run: npm run dev:api');
+    return;
+  }
+
+  const repoPath = workspaceFolder.uri.fsPath;
+  const repoName = workspaceFolder.name;
+
+  try {
+    const report = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'AiAutopsy: Security audit...', cancellable: false },
+      () => client.startSecurityAudit(repoPath, repoName)
+    );
+
+    sidebarProvider.updateState({ type: 'security', report, repoName });
+
+    const status = report.passed ? 'PASS' : 'FAIL';
+    vscode.window.showInformationMessage(
+      `Security audit ${status}: ${report.score}/100 — ${report.summary.critical} critical, ${report.summary.secrets} secrets`
+    );
+  } catch (err) {
+    vscode.window.showErrorMessage(err instanceof Error ? err.message : 'Security audit failed');
   }
 }
 

@@ -61,6 +61,10 @@
         "title": "AiAutopsy: Export Report as Markdown"
       },
       {
+        "command": "aiAutopsy.securityAudit",
+        "title": "AiAutopsy: Security Audit"
+      },
+      {
         "command": "aiAutopsy.connectGitHub",
         "title": "AiAutopsy: Connect GitHub"
       },

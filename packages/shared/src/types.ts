@@ -222,6 +222,42 @@ export interface GitHubWebhookPayload {
   commits: Array<{ id: string; message: string }>;
 }
 
+export interface SecurityCheck {
+  id: string;
+  name: string;
+  status: 'pass' | 'fail' | 'warn';
+  description: string;
+}
+
+export interface SecurityAuditReport {
+  runId: string;
+  repoName: string;
+  completedAt: string;
+  durationMs: number;
+  score: number;
+  passed: boolean;
+  issues: AuditIssue[];
+  checks: SecurityCheck[];
+  summary: {
+    total: number;
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    secrets: number;
+    vulnerabilities: number;
+    dependencyVulns: number;
+    fixable: number;
+    failedChecks: number;
+  };
+}
+
+export interface StartSecurityAuditResponse {
+  runId: string;
+  status: 'running' | 'complete';
+  report?: SecurityAuditReport;
+}
+
 export interface StartAuditRequest {
   repoPath: string;
   repoName?: string;

@@ -60,7 +60,7 @@ export function getRepoFileTree(repoPath: string, maxDepth = 4): string[] {
 
     for (const entry of entries) {
       if (entry.name.startsWith('.') && entry.name !== '.env.example') continue;
-      if (['node_modules', 'dist', 'build', '.git', 'coverage', 'out'].includes(entry.name)) {
+      if (['node_modules', 'dist', 'build', '.git', 'coverage', 'out', 'audit-runs', '.tmp'].includes(entry.name)) {
         continue;
       }
 
