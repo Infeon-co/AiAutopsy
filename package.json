@@ -1,8 +1,16 @@
 {
   "name": "ai-autopsy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "One-click AI audit for your entire codebase",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Infeon-co/AiAutopsy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Infeon-co/AiAutopsy/issues"
+  },
+  "homepage": "https://github.com/Infeon-co/AiAutopsy#readme",
   "workspaces": [
     "packages/*"
   ],

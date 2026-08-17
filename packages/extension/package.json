@@ -3,7 +3,12 @@
   "displayName": "AiAutopsy",
   "description": "One-click AI audit for your entire codebase",
   "version": "0.2.0",
-  "publisher": "ai-autopsy",
+  "publisher": "infeon-co",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Infeon-co/AiAutopsy.git"
+  },
+  "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -107,6 +112,5 @@
   },
   "dependencies": {
     "@ai-autopsy/shared": "*"
-  },
-  "license": "MIT"
+  }
 }

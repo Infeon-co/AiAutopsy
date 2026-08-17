@@ -24,6 +24,9 @@ Thumbs.db
 # Audit sandbox temp
 .tmp/
 audit-runs/
+*.vsix
+packages/extension/*.vsix
+release-assets/
 
 # OS
 *.swp
