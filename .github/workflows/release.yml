@@ -48,8 +48,8 @@ jobs:
           mkdir -p release-assets
           cp packages/extension/*.vsix release-assets/
           cp CHANGELOG.md release-assets/
-          cd packages/api && npm pack --pack-destination ../../release-assets
-          cd ../shared && npm pack --pack-destination ../../release-assets
+          npm pack -w @ai-autopsy/api --pack-destination release-assets
+          npm pack -w @ai-autopsy/shared --pack-destination release-assets
           ls -la release-assets/
 
       - name: Determine release tag
