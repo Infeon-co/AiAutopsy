@@ -56,22 +56,23 @@ jobs:
         id: tag
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
+            echo "value=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
           else
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+            echo "value=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
           fi
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: AiAutopsy ${{ steps.tag.outputs.tag }}
-          body_path: CHANGELOG.md
-          files: |
-            release-assets/ai-autopsy-*.vsix
-            release-assets/ai-autopsy-api-*.tgz
-            release-assets/ai-autopsy-shared-*.tgz
-            release-assets/CHANGELOG.md
-          draft: false
-          prerelease: false
-          make_latest: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists — uploading assets"
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" \
+              --title "AiAutopsy $TAG" \
+              --notes-file CHANGELOG.md \
+              release-assets/*
+          fi
+          echo "Release URL: https://github.com/${{ github.repository }}/releases/tag/$TAG"
