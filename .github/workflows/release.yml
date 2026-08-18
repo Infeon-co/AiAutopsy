@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v0.2.0)'
+        required: true
+        default: 'v0.2.0'
 
 permissions:
   contents: write
@@ -16,6 +22,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -44,10 +52,26 @@ jobs:
           cd ../shared && npm pack --pack-destination ../../release-assets
           ls -la release-assets/
 
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
-          files: |
-            release-assets/*
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: AiAutopsy ${{ steps.tag.outputs.tag }}
           body_path: CHANGELOG.md
+          files: |
+            release-assets/ai-autopsy-*.vsix
+            release-assets/ai-autopsy-api-*.tgz
+            release-assets/ai-autopsy-shared-*.tgz
+            release-assets/CHANGELOG.md
+          draft: false
+          prerelease: false
+          make_latest: true
